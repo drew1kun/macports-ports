@@ -13,78 +13,49 @@ All commits and annotated release tags must be GPG-signed.
 
 ## Repository setup
 
-Repository URL:
+Clone the public repository:
 
-    https://github.com/drew1kun/macports-ports.git
+    sudo git clone https://github.com/drew1kun/macports-ports.git /opt/local/etc/macports/local-ports
 
-Local repository:
+Generate the local PortIndex:
 
-    /opt/local/etc/macports/local-ports
+    cd /opt/local/etc/macports/local-ports
+    sudo portindex
 
-Clone over HTTPS without authentication, initially without checkout.
-Authenticate the Git commits before checking out and indexing the
-repository.
-
-Add the following source before the official repository in
+Add the following entry before the official repository in
 `/opt/local/etc/macports/sources.conf`:
 
-    file:///opt/local/etc/macports/local-ports [nosync]
+    file:///opt/local/etc/macports/local-ports
 
-The nosync flag prevents automatic synchronization without
-GPG signature verification.
+## Repository updates
+
+Synchronize both the custom and official MacPorts repositories:
+
+    sudo port selfupdate
+
+Inspect available upgrades:
+
+    port outdated
+
+Custom ports should be built from source:
+
+    sudo port -s upgrade mpd
 
 ## Repository authentication
+
+All commits and annotated release tags must be GPG-signed.
 
 Repository signing fingerprint:
 
     6E328BAAF22ED2B1A70523FF4D112762B8EE549B
 
-Import the independently authenticated public signing key into a
-dedicated root-owned GPG keyring:
+GitHub branch protection enforces signed commits on main.
 
-    /opt/local/etc/macports/local-ports-gnupg
+Native MacPorts Git synchronization uses HTTPS but does not
+independently verify Git commit signatures against a pinned key.
 
-Private signing keys must remain on the development workstation.
-
-## Repository updates
-
-Execute as root using the appropriate Git and GPG executables.
-The following example assumes MacPorts Git and GPG Suite.
-
-```bash
-set -euo pipefail
-
-export GNUPGHOME=/opt/local/etc/macports/local-ports-gnupg
-export PATH="/opt/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-export GIT_TERMINAL_PROMPT=0
-
-cd /opt/local/etc/macports/local-ports
-
-test -z "$(git status --porcelain)"
-
-git fetch origin main
-
-new=$(git rev-parse FETCH_HEAD)
-
-git merge-base --is-ancestor HEAD "$new"
-
-commits=$(git rev-list "HEAD..$new")
-
-for commit in $commits; do
-    git -c gpg.format=openpgp \
-        -c gpg.program=/usr/local/bin/gpg \
-        verify-commit --raw "$commit" 2>&1 |
-        grep -F '[GNUPG:] VALIDSIG 6E328BAAF22ED2B1A70523FF4D112762B8EE549B '
-done
-
-git checkout --detach "$new"
-portindex
-```
-
-For an initial clone, verify all commits reachable from the selected
-revision before the first checkout.
-
-Do not install or upgrade packages if authentication or indexing fails.
+MacPorts verifies downloaded source archives against the
+checksums specified in each Portfile.
 
 ## MPD
 
@@ -113,7 +84,7 @@ Inspect available variants:
 ### Upgrades
 
     port outdated mpd
-    sudo port upgrade mpd
+    sudo port -s upgrade mpd
 
 ### System service
 
