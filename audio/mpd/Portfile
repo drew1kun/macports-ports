@@ -6,7 +6,7 @@ PortGroup           legacysupport 1.1
 
 name                mpd
 version             0.24.20
-revision            1
+revision            2
 checksums           rmd160  cded5cf2330c35aacce203ad0e24dc32edcf9aad \
                     sha256  a1e12f22f1938bd9241aff6e2a925917357a494d143acc32f8dae5373e43c2b9 \
                     size    1062796
@@ -254,18 +254,17 @@ if {${os.platform} eq "darwin" && ${os.major} > 8} {
 add_users ${mpduser} group=${mpduser} realname=Music\ Player\ Daemon
 
 startupitem.create  yes
-startupitem.start   "${prefix}/bin/mpd --no-daemon ${prefix}/etc/mpd.conf"
-startupitem.stop    "${prefix}/bin/mpd --kill"
 
 variant user_agent description {Run MPD as a user LaunchAgent using the user's MPD configuration} {
     startupitem.location    LaunchAgents
     startupitem.autostart   no
+    startupitem.executable  /bin/sh -c \
+        [format {exec "%s/bin/mpd" --no-daemon "$HOME/.mpd/mpd.conf"} ${prefix}]
+}
 
-    startupitem.start       {}
-    startupitem.stop        {}
-
-    startupitem.executable  [list /bin/sh -c \
-        [format {exec "%s/bin/mpd" --no-daemon "$HOME/.mpd/mpd.conf"} ${prefix}]]
+if {![variant_isset user_agent]} {
+    startupitem.start   "${prefix}/bin/mpd --no-daemon ${prefix}/etc/mpd.conf"
+    startupitem.stop    "${prefix}/bin/mpd --kill"
 }
 
 destroot.keepdirs   ${destroot}${prefix}/var/lib/mpd/music \
