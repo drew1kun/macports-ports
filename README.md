@@ -102,3 +102,66 @@ Inspect the registered service:
 The service requires an appropriate user login session.
 Do not enable it concurrently with another MPD service
 using the same configuration, ports or persistent data.
+
+## Signed repository deployment
+
+Repository deployment and package upgrades are separate operations.
+
+### Prepare deployment on the development workstation
+
+The Git working tree must be clean and HEAD must have a valid
+GPG signature.
+
+    scripts/prepare-deployment.sh <ssh-host> <remote-deployment-directory>
+
+The preparation script:
+- Verifies the Git commit signature.
+- Creates an archive of the committed repository.
+- Signs the archive using the configured Git signing key.
+- Generates a SHA-256 checksum.
+- Transfers the deployment artifacts using rsync over SSH.
+
+The local deployment directory can be overridden using DEPLOY_ROOT.
+
+### Deploy on the target host
+
+    deploy-local-ports.sh <archive> <signing-fingerprint> <gnupg-directory>
+
+The receiver must itself be obtained from an authenticated source.
+The signing fingerprint must be established independently of the
+transferred archive.
+
+The receiver:
+- Authenticates the archive against the expected signing fingerprint.
+- Copies the authenticated archive into root-owned staging.
+- Verifies its SHA-256 checksum again.
+- Extracts and indexes the repository.
+- Preserves the previous repository as a rollback backup.
+- Activates the new repository.
+
+The deployment target is:
+
+    /opt/local/etc/macports/local-ports
+
+The receiver does not modify sources.conf, install packages,
+upgrade packages or restart services.
+
+### Upgrade packages separately
+
+After successful deployment, inspect the available package versions:
+
+    port outdated
+    port info mpd
+
+Upgrade MPD explicitly when appropriate:
+
+    sudo port upgrade mpd
+
+For installations using +user_agent, manage MPD from a user
+launchd session:
+
+    port load mpd +user_agent
+    port unload mpd +user_agent
+
+From SSH sessions using the system launchd context, explicitly
+target the graphical user domain using launchctl instead.
