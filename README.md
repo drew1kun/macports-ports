@@ -143,3 +143,39 @@ Authenticate upstream release archives before updating Portfile checksums.
 PortIndex files are generated locally and are not tracked.
 
 Package management and service management remain native to MacPorts.
+
+## Tor
+
+Custom version: 0.4.9.18.
+
+Based on the official MacPorts Portfile, retaining its dependencies,
+dedicated _tor service account and native LaunchDaemon.
+
+The upstream source archive was authenticated against a SHA256
+manifest signed by both David Goulet and Alexander Færøy.
+
+The obsolete Darwin static archive patch was removed because its
+functionality is now implemented upstream.
+
+Install from source:
+
+    sudo port -s install tor
+
+## torsocks
+
+Custom version: 2.5.0.
+
+The source archive matches the Homebrew SHA256 checksum and the
+upstream Git release tree at commit:
+
+    7868aab684ce503ed7efa72a0d79e41a8f67ac65
+
+The upstream release tag is unsigned. Independent OpenPGP
+authentication of this release was not established.
+
+Retains the macOS accept4 compatibility patch and the
+gethostbyaddr_r test compatibility patch.
+
+Install from source:
+
+    sudo port -s install torsocks
