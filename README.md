@@ -76,3 +76,29 @@ MacPorts repository.
 - Deploy verified revisions.
 
 Remove local overrides when they are no longer necessary.
+
+## User-level MPD service
+
+The optional +user_agent variant installs a MacPorts-managed
+LaunchAgent instead of the default system LaunchDaemon.
+
+Install or upgrade:
+
+    sudo port upgrade mpd +ffmpeg +stickers +lame +mpg123 -mad +user_agent
+
+The service uses the current user's configuration:
+
+    ~/.mpd/mpd.conf
+
+Manage the service as the intended user, without sudo:
+
+    port load mpd
+    port unload mpd
+
+Inspect the registered service:
+
+    launchctl print "gui/$(id -u)/org.macports.mpd"
+
+The service requires an appropriate user login session.
+Do not enable it concurrently with another MPD service
+using the same configuration, ports or persistent data.
