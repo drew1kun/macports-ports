@@ -1,0 +1,22 @@
+--- src/lib/recv.c
++++ src/lib/recv.c
+@@ -80,6 +80,19 @@
+ 		goto libc;
+ 	}
+ 
++#ifdef __APPLE__
++	/*
++	 * Darwin does not return usable SCM_RIGHTS descriptors
++	 * during MSG_PEEK. Reject ancillary-data reception
++	 * rather than risk accepting an unchecked INET socket.
++	 */
++	if (msg && msg->msg_controllen != 0) {
++		errno = EACCES;
++		return -1;
++	}
++	goto libc;
++#endif
++
+ 	memset(&msg_hdr, 0, sizeof(msg_hdr));
+ 
+ 	/* Prepare to receive the structures */

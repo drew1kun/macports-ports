@@ -179,3 +179,26 @@ gethostbyaddr_r test compatibility patch.
 Install from source:
 
     sudo port -s install torsocks
+
+### torsocks Darwin descriptor-passing restriction
+
+Starting with torsocks 2.5.0 revision 2, a Darwin-specific
+patch rejects UNIX socket recvmsg() calls requesting
+ancillary data with EACCES.
+
+Darwin returns placeholder descriptor values when SCM_RIGHTS
+messages are inspected using MSG_PEEK. This prevents the
+original torsocks implementation from reliably identifying
+transferred INET sockets.
+
+This is a conservative compatibility workaround.
+Legitimate UNIX socket ancillary-data reception is also
+prohibited. Ordinary recvmsg() calls without ancillary
+data buffers remain supported.
+
+Experimental validation on Intel macOS 15.8 (Darwin 24.6.0):
+- Unit tests: 6/6 passed.
+- Integration tests: 5/5 passed.
+- INET descriptor rejection test: passed.
+
+This patch does not provide comprehensive network isolation.
