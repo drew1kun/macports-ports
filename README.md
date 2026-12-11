@@ -202,3 +202,22 @@ Experimental validation on Intel macOS 15.8 (Darwin 24.6.0):
 - INET descriptor rejection test: passed.
 
 This patch does not provide comprehensive network isolation.
+
+### Tor dependency isolation and service supervision
+
+Starting with Tor 0.4.9.18 revision 1:
+
+- External libscrypt detection is explicitly disabled to
+  prevent accidental linkage against unmanaged libraries.
+- Existing scrypt-encrypted keys are not supported by
+  this build's secret-to-key implementation.
+- Native MacPorts executable StartupItems replace the
+  inherited shell-based startup and shutdown wrapper.
+- Tor runs in the foreground under daemondo supervision.
+- Automatic service loading upon activation is disabled.
+- The existing _tor service account is retained.
+
+Service management:
+
+    sudo port load tor
+    sudo port unload tor

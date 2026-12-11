@@ -6,7 +6,7 @@ PortGroup           openssl 1.0
 name                tor
 conflicts           tor-devel
 version             0.4.9.18
-revision            0
+revision            1
 categories          security net
 platforms           darwin
 maintainers         {i0ntempest @i0ntempest} openmaintainer
@@ -41,7 +41,8 @@ compiler.blacklist-append \
                     {*gcc-[34].*} {clang < 400}
 
 configure.args-append \
-                    --disable-silent-rules
+                    --disable-silent-rules \
+                    --disable-libscrypt
 
 # https://gitweb.torproject.org/torspec.git/tree/proposals/278-directory-compression-scheme-negotiation.txt
 # All clients should aim at supporting the same set of supported compression schemes to avoid fingerprinting.
@@ -103,16 +104,10 @@ test.target         check
 platform darwin {
     startupitem.create          yes
     startupitem.name            Tor
-    startupitem.start           "\[ -f \"${prefix}/etc/${name}/torrc\" \] \\"
-    startupitem.start-append    "\t&& ${prefix}/bin/${name} \\"
-    startupitem.start-append    "\t\t-f ${prefix}/etc/${name}/torrc 2>/dev/null"
-    startupitem.stop            "if \[ -f \"${prefix}/var/run/${name}/${name}.pid\" \]; then"
-    startupitem.stop-append     "\tkill `cat ${prefix}/var/run/${name}/${name}.pid` \\"
-    startupitem.stop-append     "\t\t&& rm -f ${prefix}/var/run/${name}/${name}.pid"
-    startupitem.stop-append     "else"
-    startupitem.stop-append     "\t/usr/bin/killall -SIGUSR1 ${name} 2>/dev/null"
-    startupitem.stop-append     "fi"
-    startupitem.pidfile         none ${prefix}/var/run/${name}/${name}.pid
+    startupitem.autostart       no
+    startupitem.executable      ${prefix}/bin/${name} \
+                                -f ${prefix}/etc/${name}/torrc \
+                                --RunAsDaemon 0
 }
 
 destroot.keepdirs   ${destroot}${prefix}/var/lib/${name} \
