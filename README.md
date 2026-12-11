@@ -221,3 +221,21 @@ Service management:
 
     sudo port load tor
     sudo port unload tor
+
+### Known torsocks runtime limitation on macOS
+
+Runtime testing on Intel macOS 15.8 demonstrated that
+torsocks 2.5.0 revision 2 can load its interception library
+successfully while failing to intercept network connections.
+
+Both curl and Python socket tests demonstrated incomplete
+interception. Passing upstream tests does not establish
+reliable runtime traffic isolation.
+
+Do not rely on torsocks for privacy-sensitive connections
+on this platform until the interception defect is resolved.
+
+Use application-native SOCKS5 proxy support with remote
+DNS resolution where available.
+
+The Tor daemon itself is unaffected by this limitation.
