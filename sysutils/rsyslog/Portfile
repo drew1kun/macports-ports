@@ -1,0 +1,71 @@
+PortSystem          1.0
+
+name                rsyslog
+version             8.2610.0
+revision            1
+categories          sysutils
+license             {Apache-2 GPL-3+ LGPL-3+}
+maintainers         nomaintainer
+
+description         Enhanced multi-threaded syslog daemon
+
+long_description    A high-performance syslog implementation \
+                    supporting local and remote log collection, \
+                    message filtering, reliable transport, \
+                    TLS encryption and structured logging.
+
+homepage            https://www.rsyslog.com/
+master_sites        ${homepage}files/download/rsyslog/
+
+checksums           sha256 \
+                    7bdf95e81ea6c0ee5d586342d57d2a6e395b089fb3c67318a0dc555816de404b
+
+depends_build       port:pkgconfig
+
+depends_lib         port:libestr \
+                    port:libfastjson \
+                    port:libyaml \
+                    port:gnutls \
+                    port:zlib \
+                    port:curl \
+                    port:protobuf-c \
+                    port:snappy
+
+depends_run         port:python314
+
+# Restrict dependency discovery to MacPorts.
+configure.pkg_config ${prefix}/bin/pkg-config
+
+configure.env-append \
+                    PKG_CONFIG_PATH=${prefix}/lib/pkgconfig:${prefix}/share/pkgconfig \
+                    PKG_CONFIG_LIBDIR=${prefix}/lib/pkgconfig:${prefix}/share/pkgconfig \
+                    CONF_FILE_PATH=${prefix}/etc/rsyslog.conf \
+                    PID_FILE_PATH=${prefix}/var/run/rsyslogd.pid \
+                    PROTOC_C=${prefix}/bin/protoc-c
+
+configure.args      --enable-imfile \
+                    --enable-usertools \
+                    --enable-diagtools \
+                    --enable-gnutls \
+                    --enable-libyaml \
+                    --enable-impstats \
+                    --enable-impstats-push \
+                    --enable-fmhttp \
+                    --enable-omkinesis \
+                    --disable-uuid \
+                    --disable-libgcrypt \
+                    --disable-static \
+                    --disable-silent-rules
+
+destroot.keepdirs   ${destroot}${prefix}/var/run/rsyslog \
+                    ${destroot}${prefix}/var/log/rsyslog \
+                    ${destroot}${prefix}/var/spool/rsyslog
+
+post-destroot {
+    reinplace "s|^#!/usr/bin/env python3|#!${prefix}/bin/python3.14|" \
+        ${destroot}${prefix}/bin/rsyslog-segqueue
+
+    xinstall -d ${destroot}${prefix}/var/run/rsyslog
+    xinstall -d ${destroot}${prefix}/var/log/rsyslog
+    xinstall -d ${destroot}${prefix}/var/spool/rsyslog
+}

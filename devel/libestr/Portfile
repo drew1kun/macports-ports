@@ -1,0 +1,27 @@
+PortSystem          1.0
+
+name                libestr
+version             0.1.11
+revision            0
+categories          devel
+license             LGPL-2.1+
+maintainers         nomaintainer
+
+description         String handling library
+
+long_description    A C library providing string handling \
+                    functions for rsyslog and related applications.
+
+homepage            https://libestr.adiscon.com/
+master_sites        ${homepage}files/download/
+
+checksums           sha256 \
+                    46632b2785ff4a231dcf241eeb0dcb5fc0c7d4da8ee49cf5687722cdbe8b2024
+
+depends_build       port:pkgconfig \
+                    port:autoconf \
+                    port:automake \
+                    port:libtool
+
+use_autoreconf      yes
+autoreconf.args     -fvi
