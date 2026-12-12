@@ -1,0 +1,550 @@
+--- src/lib/accept.c
++++ src/lib/accept.c
+@@ -76,12 +76,31 @@
+ /*
+  * Libc hijacked symbol accept(2).
+  */
++#ifdef __APPLE__
++static LIBC_ACCEPT_RET_TYPE darwin_torsocks_accept(LIBC_ACCEPT_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_accept_interpose = {
++    (const void *)darwin_torsocks_accept,
++    (const void *)accept
++};
++
++static LIBC_ACCEPT_RET_TYPE darwin_torsocks_accept(LIBC_ACCEPT_SIG)
++#else
+ LIBC_ACCEPT_DECL
++#endif
+ {
+ 	if (!tsocks_libc_accept) {
+ 		tsocks_initialize();
++#ifdef __APPLE__
++		tsocks_libc_accept = accept;
++#else
+ 		tsocks_libc_accept = tsocks_find_libc_symbol(
+ 				LIBC_ACCEPT_NAME_STR, TSOCKS_SYM_EXIT_NOT_FOUND);
++#endif
+ 	}
+ 
+ 	return tsocks_accept(LIBC_ACCEPT_ARGS);
+--- src/lib/close.c
++++ src/lib/close.c
+@@ -65,10 +65,30 @@
+ /*
+  * Libc hijacked symbol close(2).
+  */
++#ifdef __APPLE__
++static LIBC_CLOSE_RET_TYPE darwin_torsocks_close(LIBC_CLOSE_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_close_interpose = {
++    (const void *)darwin_torsocks_close,
++    (const void *)close
++};
++
++static LIBC_CLOSE_RET_TYPE darwin_torsocks_close(LIBC_CLOSE_SIG)
++#else
+ LIBC_CLOSE_DECL
++#endif
+ {
+ 	if (!tsocks_libc_close) {
++#ifdef __APPLE__
++		/* Avoid initializing torsocks during libSystem startup. */
++		return close(LIBC_CLOSE_ARGS);
++#else
+ 		tsocks_initialize();
++#endif
+ 	}
+ 	return tsocks_close(LIBC_CLOSE_ARGS);
+ }
+--- src/lib/connect.c
++++ src/lib/connect.c
+@@ -236,9 +236,72 @@
+ /*
+  * Libc hijacked symbol connect(2).
+  */
++#ifdef __APPLE__
++static LIBC_CONNECT_RET_TYPE darwin_torsocks_connect(LIBC_CONNECT_SIG)
++#else
+ LIBC_CONNECT_DECL
++#endif
+ {
+ 	if (!tsocks_libc_connect)
+ 		tsocks_initialize();
+ 	return tsocks_connect(LIBC_CONNECT_ARGS);
+ }
++
++#ifdef __APPLE__
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_connect_interpose = {
++    (const void *)darwin_torsocks_connect,
++    (const void *)connect
++};
++#endif
++
++#if defined(__APPLE__) && defined(CONNECT_DATA_IDEMPOTENT)
++#include <sys/uio.h>
++
++static int darwin_torsocks_connectx(
++    int fd,
++    const sa_endpoints_t *endpoints,
++    sae_associd_t associd,
++    unsigned int flags,
++    const struct iovec *iov,
++    unsigned int iovcnt,
++    size_t *len,
++    sae_connid_t *connid)
++{
++    if (!endpoints || !endpoints->sae_dstaddr) {
++        errno = EINVAL;
++        return -1;
++    }
++
++    if (endpoints->sae_srcif ||
++        endpoints->sae_srcaddr ||
++        endpoints->sae_srcaddrlen ||
++        associd != SAE_ASSOCID_ANY ||
++        (flags & ~(CONNECT_RESUME_ON_READ_WRITE |
++                   CONNECT_DATA_IDEMPOTENT)) ||
++        iov || iovcnt || connid) {
++        errno = EOPNOTSUPP;
++        return -1;
++    }
++
++    if (len)
++        *len = 0;
++
++    return darwin_torsocks_connect(
++        fd,
++        endpoints->sae_dstaddr,
++        endpoints->sae_dstaddrlen);
++}
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_connectx_interpose = {
++    (const void *)darwin_torsocks_connectx,
++    (const void *)connectx
++};
++#endif
+--- src/lib/execve.c
++++ src/lib/execve.c
+@@ -73,7 +73,22 @@
+ /*
+  * Libc hijacked symbol execve(2).
+  */
++#ifdef __APPLE__
++static LIBC_EXECVE_RET_TYPE darwin_torsocks_execve(LIBC_EXECVE_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_execve_interpose = {
++    (const void *)darwin_torsocks_execve,
++    (const void *)execve
++};
++
++static LIBC_EXECVE_RET_TYPE darwin_torsocks_execve(LIBC_EXECVE_SIG)
++#else
+ LIBC_EXECVE_DECL
++#endif
+ {
+ 	if (!tsocks_libc_execve) {
+ 		tsocks_initialize();
+--- src/lib/fclose.c
++++ src/lib/fclose.c
+@@ -76,15 +76,34 @@
+ /*
+  * Libc hijacked symbol fclose(3).
+  */
++#ifdef __APPLE__
++static LIBC_FCLOSE_RET_TYPE darwin_torsocks_fclose(LIBC_FCLOSE_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_fclose_interpose = {
++    (const void *)darwin_torsocks_fclose,
++    (const void *)fclose
++};
++
++static LIBC_FCLOSE_RET_TYPE darwin_torsocks_fclose(LIBC_FCLOSE_SIG)
++#else
+ LIBC_FCLOSE_DECL
++#endif
+ {
+ 	/* fclose(3) is unique in that it does not call torsocks_initialize(), as
+ 	 * it is used from within the initialization routine to close the config
+ 	 * file/log file. This would be a problem, except that all of the global
+ 	 * state it depends on is statically initialized. */
+ 	if (!tsocks_libc_fclose) {
++#ifdef __APPLE__
++		tsocks_libc_fclose = fclose;
++#else
+ 		tsocks_libc_fclose = tsocks_find_libc_symbol(
+ 				LIBC_FCLOSE_NAME_STR, TSOCKS_SYM_EXIT_NOT_FOUND);
++#endif
+ 	}
+ 	return tsocks_fclose(LIBC_FCLOSE_ARGS);
+ }
+--- src/lib/getaddrinfo.c
++++ src/lib/getaddrinfo.c
+@@ -147,12 +147,31 @@
+ /*
+  * Libc hijacked symbol getaddrinfo(3).
+  */
++#ifdef __APPLE__
++static LIBC_GETADDRINFO_RET_TYPE darwin_torsocks_getaddrinfo(LIBC_GETADDRINFO_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_getaddrinfo_interpose = {
++    (const void *)darwin_torsocks_getaddrinfo,
++    (const void *)getaddrinfo
++};
++
++static LIBC_GETADDRINFO_RET_TYPE darwin_torsocks_getaddrinfo(LIBC_GETADDRINFO_SIG)
++#else
+ LIBC_GETADDRINFO_DECL
++#endif
+ {
+ 	if (!tsocks_libc_getaddrinfo) {
+ 		tsocks_initialize();
++#ifdef __APPLE__
++		tsocks_libc_getaddrinfo = getaddrinfo;
++#else
+ 		tsocks_libc_getaddrinfo = tsocks_find_libc_symbol(
+ 				LIBC_GETADDRINFO_NAME_STR, TSOCKS_SYM_EXIT_NOT_FOUND);
++#endif
+ 	}
+ 
+ 	return tsocks_getaddrinfo(LIBC_GETADDRINFO_ARGS);
+--- src/lib/gethostbyname.c
++++ src/lib/gethostbyname.c
+@@ -117,7 +117,22 @@
+ /*
+  * Libc hijacked symbol gethostbyname(3).
+  */
++#ifdef __APPLE__
++static LIBC_GETHOSTBYNAME_RET_TYPE darwin_torsocks_gethostbyname(LIBC_GETHOSTBYNAME_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_gethostbyname_interpose = {
++    (const void *)darwin_torsocks_gethostbyname,
++    (const void *)gethostbyname
++};
++
++static LIBC_GETHOSTBYNAME_RET_TYPE darwin_torsocks_gethostbyname(LIBC_GETHOSTBYNAME_SIG)
++#else
+ LIBC_GETHOSTBYNAME_DECL
++#endif
+ {
+ 	tsocks_initialize();
+ 	return tsocks_gethostbyname(LIBC_GETHOSTBYNAME_ARGS);
+@@ -146,7 +161,22 @@
+ /*
+  * Libc hijacked symbol gethostbyname2(3).
+  */
++#ifdef __APPLE__
++static LIBC_GETHOSTBYNAME2_RET_TYPE darwin_torsocks_gethostbyname2(LIBC_GETHOSTBYNAME2_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_gethostbyname2_interpose = {
++    (const void *)darwin_torsocks_gethostbyname2,
++    (const void *)gethostbyname2
++};
++
++static LIBC_GETHOSTBYNAME2_RET_TYPE darwin_torsocks_gethostbyname2(LIBC_GETHOSTBYNAME2_SIG)
++#else
+ LIBC_GETHOSTBYNAME2_DECL
++#endif
+ {
+ 	tsocks_initialize();
+ 	return tsocks_gethostbyname2(LIBC_GETHOSTBYNAME2_ARGS);
+@@ -216,7 +246,22 @@
+ /*
+  * Libc hijacked symbol gethostbyaddr(3).
+  */
++#ifdef __APPLE__
++static LIBC_GETHOSTBYADDR_RET_TYPE darwin_torsocks_gethostbyaddr(LIBC_GETHOSTBYADDR_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_gethostbyaddr_interpose = {
++    (const void *)darwin_torsocks_gethostbyaddr,
++    (const void *)gethostbyaddr
++};
++
++static LIBC_GETHOSTBYADDR_RET_TYPE darwin_torsocks_gethostbyaddr(LIBC_GETHOSTBYADDR_SIG)
++#else
+ LIBC_GETHOSTBYADDR_DECL
++#endif
+ {
+ 	tsocks_initialize();
+ 	return tsocks_gethostbyaddr(LIBC_GETHOSTBYADDR_ARGS);
+--- src/lib/getpeername.c
++++ src/lib/getpeername.c
+@@ -95,12 +95,31 @@
+ /*
+  * Libc hijacked symbol getpeername(2).
+  */
++#ifdef __APPLE__
++static LIBC_GETPEERNAME_RET_TYPE darwin_torsocks_getpeername(LIBC_GETPEERNAME_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_getpeername_interpose = {
++    (const void *)darwin_torsocks_getpeername,
++    (const void *)getpeername
++};
++
++static LIBC_GETPEERNAME_RET_TYPE darwin_torsocks_getpeername(LIBC_GETPEERNAME_SIG)
++#else
+ LIBC_GETPEERNAME_DECL
++#endif
+ {
+ 	if (!tsocks_libc_getpeername) {
+ 		tsocks_initialize();
++#ifdef __APPLE__
++		tsocks_libc_getpeername = getpeername;
++#else
+ 		tsocks_libc_getpeername = tsocks_find_libc_symbol(
+ 				LIBC_GETPEERNAME_NAME_STR, TSOCKS_SYM_EXIT_NOT_FOUND);
++#endif
+ 	}
+ 
+ 	return tsocks_getpeername(LIBC_GETPEERNAME_ARGS);
+--- src/lib/listen.c
++++ src/lib/listen.c
+@@ -77,12 +77,31 @@
+ /*
+  * Libc hijacked symbol listen(2).
+  */
++#ifdef __APPLE__
++static LIBC_LISTEN_RET_TYPE darwin_torsocks_listen(LIBC_LISTEN_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_listen_interpose = {
++    (const void *)darwin_torsocks_listen,
++    (const void *)listen
++};
++
++static LIBC_LISTEN_RET_TYPE darwin_torsocks_listen(LIBC_LISTEN_SIG)
++#else
+ LIBC_LISTEN_DECL
++#endif
+ {
+ 	if (!tsocks_libc_listen) {
+ 		tsocks_initialize();
++#ifdef __APPLE__
++		tsocks_libc_listen = listen;
++#else
+ 		tsocks_libc_listen = tsocks_find_libc_symbol(
+ 				LIBC_LISTEN_NAME_STR, TSOCKS_SYM_EXIT_NOT_FOUND);
++#endif
+ 	}
+ 
+ 	return tsocks_listen(LIBC_LISTEN_ARGS);
+--- src/lib/recv.c
++++ src/lib/recv.c
+@@ -189,12 +189,31 @@
+ /*
+  * Libc hijacked symbol recvmsg(2).
+  */
++#ifdef __APPLE__
++static LIBC_RECVMSG_RET_TYPE darwin_torsocks_recvmsg(LIBC_RECVMSG_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_recvmsg_interpose = {
++    (const void *)darwin_torsocks_recvmsg,
++    (const void *)recvmsg
++};
++
++static LIBC_RECVMSG_RET_TYPE darwin_torsocks_recvmsg(LIBC_RECVMSG_SIG)
++#else
+ LIBC_RECVMSG_DECL
++#endif
+ {
+ 	if (!tsocks_libc_recvmsg) {
+ 		tsocks_initialize();
++#ifdef __APPLE__
++		tsocks_libc_recvmsg = recvmsg;
++#else
+ 		tsocks_libc_recvmsg = tsocks_find_libc_symbol(LIBC_RECVMSG_NAME_STR,
+ 				TSOCKS_SYM_EXIT_NOT_FOUND);
++#endif
+ 	}
+ 
+ 	return tsocks_recvmsg(LIBC_RECVMSG_ARGS);
+--- src/lib/sendto.c
++++ src/lib/sendto.c
+@@ -76,12 +76,31 @@
+ /*
+  * Libc hijacked symbol sendto(2).
+  */
++#ifdef __APPLE__
++static LIBC_SENDTO_RET_TYPE darwin_torsocks_sendto(LIBC_SENDTO_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_sendto_interpose = {
++    (const void *)darwin_torsocks_sendto,
++    (const void *)sendto
++};
++
++static LIBC_SENDTO_RET_TYPE darwin_torsocks_sendto(LIBC_SENDTO_SIG)
++#else
+ LIBC_SENDTO_DECL
++#endif
+ {
+ 	if (!tsocks_libc_sendto) {
+ 		tsocks_initialize();
++#ifdef __APPLE__
++		tsocks_libc_sendto = sendto;
++#else
+ 		tsocks_libc_sendto = tsocks_find_libc_symbol(
+ 				LIBC_SENDTO_NAME_STR, TSOCKS_SYM_EXIT_NOT_FOUND);
++#endif
+ 	}
+ 
+ 	return tsocks_sendto(LIBC_SENDTO_ARGS);
+--- src/lib/socket.c
++++ src/lib/socket.c
+@@ -86,7 +86,22 @@
+ /*
+  * Libc hijacked symbol socket(2).
+  */
++#ifdef __APPLE__
++static LIBC_SOCKET_RET_TYPE darwin_torsocks_socket(LIBC_SOCKET_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_socket_interpose = {
++    (const void *)darwin_torsocks_socket,
++    (const void *)socket
++};
++
++static LIBC_SOCKET_RET_TYPE darwin_torsocks_socket(LIBC_SOCKET_SIG)
++#else
+ LIBC_SOCKET_DECL
++#endif
+ {
+ 	if (!tsocks_libc_socket)
+ 		tsocks_initialize();
+--- src/lib/socketpair.c
++++ src/lib/socketpair.c
+@@ -45,12 +45,31 @@
+ /*
+  * Libc hijacked symbol socketpair(2).
+  */
++#ifdef __APPLE__
++static LIBC_SOCKETPAIR_RET_TYPE darwin_torsocks_socketpair(LIBC_SOCKETPAIR_SIG);
++
++__attribute__((used, section("__DATA,__interpose")))
++static const struct {
++    const void *replacement;
++    const void *replacee;
++} torsocks_socketpair_interpose = {
++    (const void *)darwin_torsocks_socketpair,
++    (const void *)socketpair
++};
++
++static LIBC_SOCKETPAIR_RET_TYPE darwin_torsocks_socketpair(LIBC_SOCKETPAIR_SIG)
++#else
+ LIBC_SOCKETPAIR_DECL
++#endif
+ {
+ 	if (!tsocks_libc_socketpair) {
+ 		tsocks_initialize();
++#ifdef __APPLE__
++		tsocks_libc_socketpair = socketpair;
++#else
+ 		tsocks_libc_socketpair = tsocks_find_libc_symbol(
+ 				LIBC_SOCKETPAIR_NAME_STR, TSOCKS_SYM_EXIT_NOT_FOUND);
++#endif
+ 	}
+ 
+ 	return tsocks_socketpair(LIBC_SOCKETPAIR_ARGS);
+--- src/lib/torsocks.c
++++ src/lib/torsocks.c
+@@ -237,12 +237,32 @@
+ 	}
+ 
+ 	dlerror();
++#ifdef __APPLE__
++	tsocks_libc_connect = connect;
++#else
+ 	tsocks_libc_connect = dlsym(libc_ptr, LIBC_CONNECT_NAME_STR);
++#endif
++	#ifdef __APPLE__
++	tsocks_libc_close = close;
++#else
+ 	tsocks_libc_close = dlsym(libc_ptr, LIBC_CLOSE_NAME_STR);
++#endif
++#ifdef __APPLE__
++	tsocks_libc_socket = socket;
++#else
+ 	tsocks_libc_socket = dlsym(libc_ptr, LIBC_SOCKET_NAME_STR);
++#endif
+ 	tsocks_libc_syscall = dlsym(libc_ptr, LIBC_SYSCALL_NAME_STR);
++#ifdef __APPLE__
++	tsocks_libc_execve = execve;
++#else
+ 	tsocks_libc_execve = dlsym(libc_ptr, LIBC_EXECVE_NAME_STR);
++#endif
++#ifdef __APPLE__
++	tsocks_libc_accept = accept;
++#else
+ 	tsocks_libc_accept = dlsym(libc_ptr, LIBC_ACCEPT_NAME_STR);
++#endif
+ #if (defined(__linux__))
+ 	tsocks_libc_accept4 = dlsym(libc_ptr, LIBC_ACCEPT4_NAME_STR);
+ #endif
+--- src/bin/torsocks.in
++++ src/bin/torsocks.in
+@@ -174,7 +174,7 @@
+ 	# OS X specific env variable
+ 	case "$OSTYPE" in
+ 		darwin*)
+-			export DYLD_FORCE_FLAT_NAMESPACE=1
++			unset DYLD_FORCE_FLAT_NAMESPACE
+ 			;;
+ 	esac
+ }
