@@ -6,7 +6,7 @@ PortGroup           legacysupport 1.1
 
 name                mpd
 version             0.24.20
-revision            2
+revision            3
 checksums           rmd160  cded5cf2330c35aacce203ad0e24dc32edcf9aad \
                     sha256  a1e12f22f1938bd9241aff6e2a925917357a494d143acc32f8dae5373e43c2b9 \
                     size    1062796
@@ -262,6 +262,8 @@ variant user_agent description {Run MPD as a user LaunchAgent using the user's M
         [format {exec "%s/bin/mpd" --no-daemon "$HOME/.mpd/mpd.conf"} ${prefix}]
 }
 
+default_variants-append +user_agent
+
 if {![variant_isset user_agent]} {
     startupitem.start   "${prefix}/bin/mpd --no-daemon ${prefix}/etc/mpd.conf"
     startupitem.stop    "${prefix}/bin/mpd --kill"
@@ -296,7 +298,7 @@ post-activate {
 }
 
 if {![variant_isset mpg123]} {
-    default_variants    +mad
+    default_variants-append +mad
 }
 
 notes "A basic configuration file has been created for you.
